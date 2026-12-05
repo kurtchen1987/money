@@ -26,7 +26,7 @@ td:first-child,th:first-child{text-align:left}
 </head>
 <body>
 <main>
-<h1>呼吸訓練測試版</h1>
+<h1>呼吸訓練測試版 v2</h1>
 <p>手機固定放好，訓練器出氣口和麥克風的距離、角度每次都要一樣。頭暈或胸悶請立刻停止。</p>
 
 <div class="card">
@@ -84,7 +84,7 @@ function tick(){
   const now = performance.now(), raw = 20*Math.log10(Math.sqrt(s/buf.length) + 1e-7);
   db = db <= -100 ? raw : db*0.6 + raw*0.4;
   level = cal ? Math.max(0, Math.min(100, (db - cal.noise)/(cal.max - cal.noise)*100)) : 0;
-  $('raw').textContent = '原始音量：' + db.toFixed(1) + ' dB' + (cal ? '｜環境 ' + cal.noise.toFixed(0) + '、最大 ' + cal.max.toFixed(0) : '');
+  $('raw').textContent = '原始音量：' + db.toFixed(1) + ' dB' + (cal ? '｜環境 ' + cal.noise.toFixed(0) + '、滿格 ' + cal.max.toFixed(0) : '');
   const el = (now - t0)/1000;
 
   if(mode === 'quiet'){
@@ -97,7 +97,7 @@ function tick(){
     if(el >= 4){
       const noise = pct(quiet, 0.9), max = pct(loud, 0.9), gap = max - noise;
       if(gap < 10){ cal = null; say('吐氣聲和環境音只差 ' + gap.toFixed(0) + ' dB，請靠近麥克風或換安靜處再校正', true); }
-      else { cal = {noise: noise + 2, max}; say('校正完成（差距 ' + gap.toFixed(0) + ' dB）'); }
+      else { cal = {noise: noise + 2, max: max + 6}; say('校正完成（差距 ' + gap.toFixed(0) + ' dB）'); }
       done();
     }
   }else if(mode === 'wait'){
@@ -117,8 +117,12 @@ function tick(){
 function finish(sec){
   if(sec < 1){ say('時間太短，請再試一次', true); samples = []; done(); return; }
   const avg = samples.reduce((a,b)=>a+b,0)/samples.length;
-  const sd = Math.sqrt(samples.reduce((a,b)=>a+(b-avg)**2,0)/samples.length);
-  const stab = Math.max(0, Math.round(100 - sd/avg*100));
+  // 穩定度不計起吹與收尾（各最多 0.5 秒）
+  const cut = Math.min(10, Math.floor(samples.length*0.2));
+  const mid = samples.slice(cut, samples.length - cut);
+  const m = mid.reduce((a,b)=>a+b,0)/mid.length;
+  const sd = Math.sqrt(mid.reduce((a,b)=>a+(b-m)**2,0)/mid.length);
+  const stab = Math.max(0, Math.round(100 - sd/m*100));
   const list = store.get();
   const best = Math.max(0, ...list.map(r=>r.sec));
   list.unshift({t: Date.now(), sec: +sec.toFixed(1), avg: Math.round(avg), stab});
