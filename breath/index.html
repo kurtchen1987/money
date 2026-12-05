@@ -25,6 +25,11 @@ canvas{width:100%;display:block}
 #big{font-size:48px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 #msg{text-align:center;font-weight:600;color:var(--main);min-height:48px;white-space:pre-line}
 #msg.warn{color:var(--warn)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{margin:0;text-align:left;line-height:1.35}.grid small{display:block;color:#d5e6e4;font-weight:400;font-size:12px}
+summary{font-weight:600;padding:6px 0}
+#circle{width:170px;height:170px;border-radius:50%;background:radial-gradient(#7fb5b0,#256b68);margin:14px auto;transform:scale(.45)}
+input[type=range]{padding:0;border:0;background:none}
+.sleepq{display:flex;flex-wrap:wrap;gap:4px}.sleepq button{width:auto;flex:1 0 14%;padding:8px 0;margin:0}
 .rec{border-bottom:1px solid #e3e9e8;padding:8px 0;font-size:14px}
 .rec button{width:auto;padding:0 6px;margin:0;background:none;color:var(--mute);float:right}
 </style>
@@ -36,28 +41,40 @@ canvas{width:100%;display:block}
 
 <section id="train">
   <div class="card">
-    <div id="msg">先開啟麥克風</div>
-    <div id="big">0</div>
-    <canvas id="c"></canvas>
-    <small id="raw">原始音量：—</small>
+    <div id="msg">選一個練習</div>
+    <div id="circle" hidden></div>
+    <div id="meter" hidden><div id="big">0</div><canvas id="c"></canvas><small id="raw">原始音量：—</small></div>
   </div>
   <div id="setup">
-    <div class="card">
+    <div class="card" id="morning" hidden><h2 id="morningQ"></h2><small>0 很差～10 很好</small><div class="sleepq" id="sleepq"></div></div>
+    <div class="card"><h2>跟練</h2><div class="grid" id="guides"></div>
+      <label><small><input type="checkbox" id="voice" checked style="width:auto"> 中文語音提示（沒聲音請檢查靜音鍵與音量）</small></label></div>
+    <details class="card" id="strength"><summary>呼吸肌力與檢測（需麥克風）</summary>
       <button id="mic">開啟麥克風</button>
       <button id="cal" disabled>校正（安靜 3 秒＋用力吐 4 秒）</button>
       <label><small>訓練器阻力檔位／孔徑（自己的標記，例如 3）</small><input id="res" inputmode="text"></label>
-    </div>
-    <div class="card">
+    
       <button class="go" data-run="assess" disabled>呼吸檢測（約 90 秒）</button>
       <button class="go" data-run="emt" disabled>吐氣肌力：5 組 × 5 下</button>
       <button class="go" data-run="wave" disabled>波浪控制：30 秒</button>
       <button id="imt" data-run="imt">吸氣肌力：30 下（節拍引導）</button>
-      <small>吸氣聲太小，這項只帶節拍、不用麥克風判定。</small>
-    </div>
+      <small>吸氣聲太小，這項只帶節拍、不用麥克風判定。吐氣、吸氣肌力避開大重量訓練或比賽前。</small>
+    </details>
+  </div>
+  <div class="card" id="ready" hidden>
+    <h2 id="gname"></h2><p id="ghow"></p>
+    <div id="opt"></div>
+    <label><small>現在壓力 <b id="v1">5</b>／10</small><input type="range" id="s1" min="0" max="10" value="5"></label>
+    <label><small>現在疲勞 <b id="v2">5</b>／10</small><input type="range" id="f1" min="0" max="10" value="5"></label>
+    <button id="begin">開始</button><button id="back" class="sub">返回</button>
   </div>
   <button id="stop" class="sub" hidden>中止</button>
   <div class="card" id="save" hidden>
     <h2 id="sum"></h2>
+    <div id="after">
+      <label><small>練完壓力 <b id="v3">5</b>／10</small><input type="range" id="s2" min="0" max="10" value="5"></label>
+      <label><small>練完疲勞 <b id="v4">5</b>／10</small><input type="range" id="f2" min="0" max="10" value="5"></label>
+    </div>
     <label><small>吃力程度（0 很輕鬆～10 極限）</small><select id="rpe"></select></label>
     <label><small>備註（身體狀況、當天訓練內容）</small><textarea id="note" rows="2"></textarea></label>
     <button id="keep">儲存紀錄</button><button id="drop" class="sub">不儲存</button>
@@ -80,6 +97,17 @@ canvas{width:100%;display:block}
 </section>
 
 <section id="info" hidden>
+  <div class="card"><h2>跟練依據</h2><ul>
+    <li>循環嘆息：一項遠距隨機試驗，每天 5 分鐘、一個月，情緒改善多於正念冥想。</li>
+    <li>每分鐘 6 次慢呼吸：統合分析顯示對心血管與情緒指標有幫助；一項運動員研究中，高強度間歇後的恢復優於方形呼吸。</li>
+    <li>睡前慢呼吸、方形呼吸、跑步節奏、鼻呼吸：直接證據有限，當作嘗試，用紀錄看對自己有沒有用。</li>
+    <li>練前吸氣熱身：證據初步。舉重撐核心：依腹內壓的生理機轉，不保證成績進步。</li></ul>
+    <p><a href="https://pubmed.ncbi.nlm.nih.gov/36630953/">循環嘆息試驗 2023</a><br>
+    <a href="https://link.springer.com/article/10.1007/s12671-023-02294-2">慢呼吸統合分析 2024</a><br>
+    <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12622787">間歇後恢復研究 2025</a><br>
+    <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8967998">跑步呼吸策略綜述 2022</a><br>
+    <a href="https://pubmed.ncbi.nlm.nih.gov/23222073/">憋氣用力的安全性回顧 2013</a></p>
+    <p>不要在水中、開車、騎車或站在高處時練呼吸。憋氣類練習不要延長秒數；高血壓、心血管疾病或懷孕者，舉重憋氣與方形呼吸先問醫師。</p></div>
   <div class="card"><h2>先確認安全</h2>
     <p>有下列情況先不要練，請先問醫師：</p>
     <ul><li>曾自發性氣胸、肺大泡</li><li>肺高壓、不穩定氣喘、心血管疾病或未控制的高血壓</li><li>嚴重骨鬆或肋骨骨折史</li><li>感冒、呼吸道或鼻竇感染、耳膜問題</li></ul>
@@ -100,7 +128,7 @@ canvas{width:100%;display:block}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-const NAMES = {assess:'呼吸檢測', emt:'吐氣肌力', imt:'吸氣肌力', wave:'波浪控制', sustain:'持續吐（舊版）'};
+const NAMES = {warm:'練前熱身', brace:'舉重呼吸', run:'跑步節奏', recover:'練後恢復', sigh:'白天減壓', box:'賽前專注', sleep:'睡前放鬆', assess:'呼吸檢測', emt:'吐氣肌力', imt:'吸氣肌力', wave:'波浪控制', sustain:'持續吐（舊版）'};
 const mem = {};
 const store = {
   get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : mem[k] }catch(e){ return mem[k] } },
@@ -238,8 +266,108 @@ const plans = {
   }
 };
 
+// 每個階段：[提示文字, 語音, 秒數, 圓圈大小]
+const IN = (t,s) => [t,'吸',s,1], OUT = (t,s) => [t,'吐',s,.45];
+const slow = [IN('鼻子吸氣',4), OUT('慢慢吐氣',6)];
+const GUIDES = {
+  warm:{sub:'3.5 分', how:'坐直，手放肚子。前 1 分鐘橫膈呼吸，接著含訓練器（調輕阻力）做 30 下。',
+    blocks:() => [{ph:[IN('鼻子吸，肚子鼓起',4), OUT('慢慢吐',4)], n:8}, {ph:[IN('含訓練器，用力深吸',2), OUT('放鬆吐',3)], n:30}]},
+  brace:{sub:'3 分', how:'徒手或空槓。吸氣到腹部四周撐開，撐住下蹲，過卡點再吐。有頭暈就停。',
+    blocks:() => [{ph:[IN('吸氣，腰腹四周撐開',3), ['撐住核心，下蹲','撐',3,1], OUT('起身過卡點，吐',3), ['站好放鬆呼吸','放鬆',6,.45]], n:12}]},
+  run:{sub:'節拍器', how:'高音 3 步吸、低音 2 步吐。輕鬆跑可試鼻呼吸，喘不過來就改回口鼻並用。螢幕要保持開啟，並留意周遭。', blocks:null},
+  recover:{sub:'2–5 分', how:'坐著或躺著，每分鐘 6 次。不用訓練器。', mins:[2,3,5], blocks:m => [{ph:slow, n:m*6}]},
+  sigh:{sub:'5 分', how:'坐著。鼻子吸一口，再補吸一小口，然後嘴巴長長吐完。不舒服就恢復正常呼吸。',
+    blocks:() => [{ph:[['鼻子吸氣','吸',3,.85], ['再補吸一口','再吸',1.5,1], OUT('嘴巴長長吐完',6.5)], n:27}]},
+  box:{sub:'2 分', how:'吸、停、吐、停各 4 秒。不舒服就恢復正常呼吸。',
+    blocks:() => [{ph:[IN('吸氣',4), ['停住','停',4,1], OUT('吐氣',4), ['停住','停',4,.45]], n:8}]},
+  sleep:{sub:'10 分', how:'躺好，鼻子呼吸，吸 4 秒吐 6 秒。不用訓練器。明天打開本頁補記睡眠品質。', blocks:() => [{ph:slow, n:60}]}
+};
+let current = null, pre = null;
+Object.entries(GUIDES).forEach(([k,g]) => {
+  const b = document.createElement('button'); b.textContent = NAMES[k];
+  const x = document.createElement('small'); x.textContent = g.sub; b.append(x);
+  b.onclick = () => {
+    current = k; $('gname').textContent = NAMES[k]; $('ghow').textContent = g.how;
+    $('opt').innerHTML = g.mins ? '<label><small>時間</small><select id="mins">' + g.mins.map(m => `<option value="${m}">${m} 分鐘</option>`).join('') + '</select></label>'
+      : k === 'run' ? '<label><small>步頻（每分鐘步數）</small><input id="spm" type="number" inputmode="numeric" value="170" min="120" max="210"></label><label><small>時間（分鐘）</small><input id="mins" type="number" inputmode="numeric" value="20" min="1" max="120"></label>' : '';
+    $('setup').hidden = true; $('ready').hidden = false; $('save').hidden = true; $('meter').hidden = true; say('準備好再按開始');
+  };
+  $('guides').append(b);
+});
+[['s1','v1'],['f1','v2'],['s2','v3'],['f2','v4']].forEach(([i,o]) => $(i).oninput = () => $(o).textContent = $(i).value);
+
+function speak(text){
+  if(!$('voice').checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-TW'; speechSynthesis.speak(u);
+}
+function circle(size, sec){ const c = $('circle'); c.style.transition = `transform ${sec}s ease-in-out`; c.style.transform = `scale(${size})`; }
+function guided(blocks){
+  const steps = [];
+  blocks.forEach(b => { for(let i=0;i<b.n;i++) b.ph.forEach(ph => steps.push({ph, i:i+1, n:b.n})); });
+  const total = steps.reduce((a,x) => a+x.ph[2], 0);
+  let k = -1, end = 0;
+  return until(el => {
+    if(el >= total) return Math.round(total);
+    let moved = false;
+    while(el >= end){ k++; end += steps[k].ph[2]; moved = true; }
+    const {ph,i,n} = steps[k];
+    if(moved){ speak(ph[1]); circle(ph[3], ph[2]); }
+    say(`${ph[0]}  ${Math.ceil(end-el)}\n第 ${i}/${n} 次｜剩 ${Math.ceil((total-el)/60)} 分`);
+  });
+}
+function tickSound(high){
+  const o = beeper.createOscillator(), g = beeper.createGain(), t = beeper.currentTime;
+  o.frequency.value = high ? 1100 : 600; g.gain.setValueAtTime(.4,t); g.gain.exponentialRampToValueAtTime(.001,t+.07);
+  o.connect(g).connect(beeper.destination); o.start(t); o.stop(t+.08);
+}
+let beeper = null;
+function cadence(spm, mins){
+  let last = -1;
+  return until(el => {
+    if(el >= mins*60) return mins*60;
+    const step = Math.floor(el*spm/60);
+    if(step !== last){ last = step; const inhale = step%5 < 3; tickSound(inhale); circle(inhale ? 1 : .45, .2); say(`${inhale ? '吸' : '吐'}  ${inhale ? step%5+1 : step%5-2}\n剩 ${Math.ceil((mins*60-el)/60)} 分`); }
+  });
+}
+const clamp = (v,lo,hi,d) => Number.isFinite(+v) && v !== '' ? Math.min(hi, Math.max(lo, +v)) : d;
+$('back').onclick = () => { $('ready').hidden = true; $('setup').hidden = false; say('選一個練習'); };
+$('begin').onclick = async () => {
+  const type = current, g = GUIDES[type], mins = $('mins') ? clamp($('mins').value, 1, 120, 5) : null, spm = $('spm') ? clamp($('spm').value, 120, 210, 170) : null;
+  pre = {stress:+$('s1').value, fatigue:+$('f1').value};
+  // iOS 需要在點擊當下啟用聲音
+  if(type === 'run'){ beeper ||= new (window.AudioContext || window.webkitAudioContext)(); beeper.resume(); } else speak('開始');
+  aborted = false; running = true; buttons();
+  $('ready').hidden = true; $('stop').hidden = false; $('circle').hidden = false; circle(.45, 0);
+  try{ lock = await navigator.wakeLock?.request('screen'); }catch(e){}
+  try{
+    await count(3, '準備');
+    const sec = type === 'run' ? await cadence(spm, mins) : await guided(g.blocks(mins));
+    const data = {分鐘:r1(sec/60)}; if(spm) data.步頻 = spm;
+    pending = {t:Date.now(), type, data, pre};
+    $('sum').textContent = NAMES[type] + ' ' + data.分鐘 + ' 分鐘';
+    $('s2').value = pre.stress; $('f2').value = pre.fatigue; $('v3').textContent = pre.stress; $('v4').textContent = pre.fatigue;
+    $('after').hidden = false; $('save').hidden = false; say('完成'); speak('完成');
+  }catch(e){ if(e !== 'abort') throw e; say('已中止，這次不記錄'); $('setup').hidden = false; window.speechSynthesis?.cancel(); }
+  running = false; $('stop').hidden = true; $('circle').hidden = true; buttons();
+  try{ lock?.release(); }catch(e){}
+};
+
+function morning(){
+  const today = new Date().toDateString();
+  const r = [...records].reverse().find(r => r.type === 'sleep' && r.sleepQ == null && new Date(r.t).toDateString() !== today && Date.now()-r.t < 36*3600e3);
+  $('morning').hidden = !r;
+  if(!r) return;
+  $('morningQ').textContent = stamp(r.t).slice(5) + ' 睡前練習後，睡得如何？';
+  $('sleepq').textContent = '';
+  for(let i=0;i<=10;i++){ const b = document.createElement('button'); b.className = 'sub'; b.textContent = i;
+    b.onclick = () => { r.sleepQ = i; store.set('breathV3', records); morning(); }; $('sleepq').append(b); }
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) morning(); });
+
 async function run(type){
   audio?.resume(); // 切換 App 回來後 iOS 可能暫停收音
+  $('meter').hidden = false; $('after').hidden = true;
   aborted = false; running = true; buttons();
   $('setup').hidden = true; $('stop').hidden = false; $('save').hidden = true;
   try{ lock = await navigator.wakeLock?.request('screen'); }catch(e){}
@@ -256,11 +384,14 @@ async function run(type){
 function buttons(){
   document.querySelectorAll('.go').forEach(b => b.disabled = running || !cal);
   $('cal').disabled = running || !analyser;
+  $('imt').disabled = running;
+  document.querySelectorAll('#guides button').forEach(b => b.disabled = running);
 }
 document.querySelectorAll('[data-run]').forEach(b => b.onclick = () => run(b.dataset.run));
 $('stop').onclick = () => aborted = true;
 
 $('cal').onclick = async () => {
+  $('meter').hidden = false;
   aborted = false; running = true; cal = null; buttons(); $('stop').hidden = false; $('imt').disabled = true;
   try{
     const quiet = [], loud = [];
@@ -277,6 +408,7 @@ $('cal').onclick = async () => {
 for(let i=0; i<=10; i++) $('rpe').add(new Option(i, i));
 $('rpe').value = 5;
 $('keep').onclick = () => {
+  if(pending.pre) pending.post = {stress:+$('s2').value, fatigue:+$('f2').value};
   records.push({...pending, rpe:+$('rpe').value, note:$('note').value.trim()});
   store.set('breathV3', records); closeSave(); say('已儲存');
 };
@@ -302,13 +434,15 @@ function draw(len){
 }
 
 const stamp = t => { const d = new Date(t), p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const detail = r => Object.entries(r.data).map(([k,v]) => k+'='+v).join(', ');
+const detail = r => Object.entries(r.data).map(([k,v]) => k+'='+v).concat(
+  r.pre && r.post ? [`壓力 ${r.pre.stress}→${r.post.stress}`, `疲勞 ${r.pre.fatigue}→${r.post.fatigue}`] : [],
+  r.sleepQ != null ? [`睡眠品質 ${r.sleepQ}`] : []).join(', ');
 
 function renderLog(){
   const now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate()-(now.getDay()+6)%7).getTime();
   const wk = records.filter(r => r.t >= monday);
   const days = type => new Set(wk.filter(r => r.type===type).map(r => new Date(r.t).toDateString())).size;
-  $('week').textContent = `吸氣 ${days('imt')} 天、吐氣 ${days('emt')} 天（目標各 5 天）、檢測 ${days('assess')} 天`;
+  $('week').textContent = `吸氣 ${days('imt')} 天、吐氣 ${days('emt')} 天（目標各 5 天）、檢測 ${days('assess')} 天；跟練 ${wk.filter(r => GUIDES[r.type]).length} 次`;
   const list = $('list'); list.textContent = records.length ? '' : '還沒有紀錄';
   [...records].reverse().forEach(r => {
     const d = document.createElement('div'); d.className = 'rec';
@@ -332,7 +466,8 @@ function renderLog(){
 }
 
 function analysisText(){
-  return `請分析我的呼吸訓練紀錄，用繁體中文回覆：1) 趨勢 2) 可能的問題或量測誤差 3) 下週課表建議。
+  return `請分析我的呼吸訓練紀錄，用繁體中文回覆：1) 趨勢 2) 各跟練前後壓力、疲勞變化，以及睡眠品質，哪些對我較有幫助（樣本少請直說） 3) 可能的問題或量測誤差 4) 下週課表建議。
+壓力、疲勞 0–10 越高越嚴重；睡眠品質 0–10 越高越好；RPE 是吃力程度。
 注意：資料由手機麥克風聽氣流聲換算，強度是相對每次校正的 0–100，不是氣壓，也不是肺功能；dB 只有在手機位置與阻力檔位相同時才可粗略比較。吸氣訓練只有節拍引導，沒有量測。cal 是該次校正的環境與滿格 dB。
 
 ` + records.map(r => `${stamp(r.t)} | ${NAMES[r.type] || r.type} | ${detail(r)} | RPE=${r.rpe ?? '-'} | 檔位=${r.res || '-'} | cal=${r.cal ? r.cal.noise+'/'+r.cal.max : '-'} | ${(r.note || '').replace(/\n/g,' ')}`).join('\n');
@@ -371,6 +506,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if(b.dataset.tab === 'log') renderLog();
 });
 draw();
+morning();
 </script>
 </body>
 </html>
