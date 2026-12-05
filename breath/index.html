@@ -4,152 +4,373 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>呼吸訓練測試版</title>
+<title>呼吸訓練</title>
 <style>
 :root{--bg:#eef3f2;--card:#fff;--ink:#14212b;--mute:#667780;--main:#256b68;--warn:#a85d00}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang TC",sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px 32px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang TC",sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 14px 40px}
 main{max-width:480px;margin:auto}
-h1{font-size:22px;margin:0 0 4px}
-p{margin:4px 0;color:var(--mute);font-size:14px}
-.card{background:var(--card);border-radius:18px;padding:16px;margin-top:12px}
-button{width:100%;border:0;border-radius:14px;padding:14px;font:600 17px inherit;background:var(--main);color:#fff;margin-top:8px}
+h1{font-size:21px;margin:0 0 8px}h2{font-size:16px;margin:0 0 6px}
+p,li,small{color:var(--mute);font-size:14px}p{margin:4px 0}ul{padding-left:20px;margin:4px 0}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-top:10px}
+button,select,input,textarea{font:inherit}
+button{width:100%;border:0;border-radius:14px;padding:13px;font-weight:600;background:var(--main);color:#fff;margin-top:8px}
+button.sub{background:#dbe7e5;color:var(--main)}
 button:disabled{opacity:.35}
-canvas{width:100%;height:200px;display:block}
-#big{font-size:56px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
-#msg{text-align:center;font-weight:600;color:var(--main);min-height:48px}
+nav{display:flex;gap:6px}nav button{margin:0;background:#dbe7e5;color:var(--main)}nav button.on{background:var(--main);color:#fff}
+select,input,textarea{width:100%;padding:9px;border:1px solid #cfdcda;border-radius:10px;background:#fff;color:var(--ink);margin-top:4px}
+canvas{width:100%;display:block}
+#c{height:180px}#trend{height:120px}
+#big{font-size:48px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+#msg{text-align:center;font-weight:600;color:var(--main);min-height:48px;white-space:pre-line}
 #msg.warn{color:var(--warn)}
-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-td,th{padding:6px 2px;border-bottom:1px solid #e3e9e8;text-align:right}
-td:first-child,th:first-child{text-align:left}
+.rec{border-bottom:1px solid #e3e9e8;padding:8px 0;font-size:14px}
+.rec button{width:auto;padding:0 6px;margin:0;background:none;color:var(--mute);float:right}
 </style>
 </head>
 <body>
 <main>
-<h1>呼吸訓練測試版 v2</h1>
-<p>手機固定放好，訓練器出氣口和麥克風的距離、角度每次都要一樣。頭暈或胸悶請立刻停止。</p>
+<h1>呼吸訓練</h1>
+<nav><button data-tab="train" class="on">訓練</button><button data-tab="log">紀錄匯出</button><button data-tab="info">依據與安全</button></nav>
 
-<div class="card">
-  <div id="msg">先按「開啟麥克風」</div>
-  <div id="big">0</div>
-  <canvas id="c"></canvas>
-  <p id="raw">原始音量：—</p>
-</div>
+<section id="train">
+  <div class="card">
+    <div id="msg">先開啟麥克風</div>
+    <div id="big">0</div>
+    <canvas id="c"></canvas>
+    <small id="raw">原始音量：—</small>
+  </div>
+  <div id="setup">
+    <div class="card">
+      <button id="mic">開啟麥克風</button>
+      <button id="cal" disabled>校正（安靜 3 秒＋用力吐 4 秒）</button>
+      <label><small>訓練器阻力檔位／孔徑（自己的標記，例如 3）</small><input id="res" inputmode="text"></label>
+    </div>
+    <div class="card">
+      <button class="go" data-run="assess" disabled>呼吸檢測（約 90 秒）</button>
+      <button class="go" data-run="emt" disabled>吐氣肌力：5 組 × 5 下</button>
+      <button class="go" data-run="wave" disabled>波浪控制：30 秒</button>
+      <button id="imt" data-run="imt">吸氣肌力：30 下（節拍引導）</button>
+      <small>吸氣聲太小，這項只帶節拍、不用麥克風判定。</small>
+    </div>
+  </div>
+  <button id="stop" class="sub" hidden>中止</button>
+  <div class="card" id="save" hidden>
+    <h2 id="sum"></h2>
+    <label><small>吃力程度（0 很輕鬆～10 極限）</small><select id="rpe"></select></label>
+    <label><small>備註（身體狀況、當天訓練內容）</small><textarea id="note" rows="2"></textarea></label>
+    <button id="keep">儲存紀錄</button><button id="drop" class="sub">不儲存</button>
+  </div>
+</section>
 
-<button id="mic">1. 開啟麥克風</button>
-<button id="cal" disabled>2. 校正（安靜 3 秒＋用力吐 4 秒）</button>
-<button id="go" disabled>3. 一口氣持續吐</button>
+<section id="log" hidden>
+  <div class="card"><h2>本週</h2><p id="week"></p></div>
+  <div class="card"><h2>最長吐氣（秒）趨勢</h2><canvas id="trend"></canvas><small>取自每次呼吸檢測</small></div>
+  <div class="card">
+    <h2>匯出給 AI 分析</h2>
+    <button id="copy">複製分析文字（貼給 Claude）</button>
+    <button id="csv" class="sub">匯出 CSV</button>
+    <button id="backup" class="sub">匯出備份 JSON</button>
+    <label><small>匯入備份</small><input id="import" type="file" accept="application/json,.json"></label>
+    <p id="out">資料只存在這支手機的瀏覽器，本頁不會上傳，也沒有接任何 AI。</p>
+    <textarea id="fallback" rows="6" hidden></textarea>
+  </div>
+  <div class="card" id="list"></div>
+</section>
 
-<div class="card">
-  <table><thead><tr><th>時間</th><th>秒數</th><th>平均強度</th><th>穩定度</th></tr></thead><tbody id="log"></tbody></table>
-  <p>強度是聲音換算的相對值（0–100），不是氣壓。換阻力檔位或位置後要重新校正。</p>
-</div>
+<section id="info" hidden>
+  <div class="card"><h2>先確認安全</h2>
+    <p>有下列情況先不要練，請先問醫師：</p>
+    <ul><li>曾自發性氣胸、肺大泡</li><li>肺高壓、不穩定氣喘、心血管疾病或未控制的高血壓</li><li>嚴重骨鬆或肋骨骨折史</li><li>感冒、呼吸道或鼻竇感染、耳膜問題</li></ul>
+    <p>頭暈、胸痛、胸悶或喘不過氣，立刻停止。</p></div>
+  <div class="card"><h2>課表依據</h2>
+    <ul>
+      <li>吸氣：研究常用 30 下、最大吸氣壓的 50% 起、每天 1–2 次、6 週左右。本頁無法測壓力，請改用「30 下做得完但最後幾下很吃力」的檔位（這是替代做法，不是研究處方）。</li>
+      <li>吐氣：5 組 × 5 下、每週 5 天、4–5 週，研究用最大吐氣壓的 50–75%。證據多來自吞嚥、咳嗽等臨床族群，不能直接推論運動表現。</li>
+      <li>運動員統合分析顯示呼吸肌力量可提升，但整體證據品質低至很低。</li>
+      <li>一項 29 位女性 CrossFit 愛好者的 6 週試驗，加做吸氣訓練組的 10 分鐘 AMRAP 進步較多；樣本小、無安慰劑對照。</li>
+      <li>檢測與波浪控制是自訂的追蹤指標，不是臨床肺功能檢查。</li>
+    </ul>
+    <p><a href="https://pubmed.ncbi.nlm.nih.gov/40325755/">運動員統合分析 2025</a><br>
+    <a href="https://www.mdpi.com/2673-9488/5/4/39">CrossFit 隨機試驗 2025</a><br>
+    <a href="https://pubs.asha.org/doi/10.1044/2019_AJSLP-19-00107">吐氣肌訓練系統性回顧</a><br>
+    <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2025.1638739/pdf">游泳選手統合分析 2025</a></p></div>
+</section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const NAMES = {assess:'呼吸檢測', emt:'吐氣肌力', imt:'吸氣肌力', wave:'波浪控制', sustain:'持續吐（舊版）'};
+const mem = {};
 const store = {
-  get(){ try{ return JSON.parse(localStorage.getItem('breathLog')) || [] }catch(e){ return [] } },
-  set(v){ try{ localStorage.setItem('breathLog', JSON.stringify(v)) }catch(e){} }
+  get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : mem[k] }catch(e){ return mem[k] } },
+  set(k,v){ mem[k] = v; try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} }
 };
-let ctx, analyser, buf, db = -100, level = 0, cal = null, mode = 'idle', t0 = 0, quiet = [], loud = [], samples = [], lastAbove = 0, trace = [];
+let records = store.get('breathV3');
+if(!Array.isArray(records)){
+  records = (store.get('breathLog') || []).map(r => ({t:r.t, type:'sustain', data:{秒數:r.sec, 平均強度:r.avg, 穩定度:r.stab}}));
+  store.set('breathV3', records);
+}
 
-function say(text, warn){ $('msg').textContent = text; $('msg').className = warn ? 'warn' : ''; }
-const pct = (a, q) => [...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*q)];
+let analyser, buf, audio, db = -100, level = 0, cal = null, frame = null, trace = [], guide = null, aborted = false, running = false, pending = null, lock = null;
+const say = (t, warn) => { $('msg').textContent = t; $('msg').className = warn ? 'warn' : ''; };
+const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+const pct = (a,q) => a.length ? [...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*q)] : 0;
+const r1 = v => Math.round(v*10)/10;
 
 $('mic').onclick = async () => {
   try{
     const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await ctx.resume();
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150;
-    analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
-    ctx.createMediaStreamSource(stream).connect(hp).connect(analyser);
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    await audio.resume();
+    const hp = audio.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150;
+    analyser = audio.createAnalyser(); analyser.fftSize = 2048;
+    audio.createMediaStreamSource(stream).connect(hp).connect(analyser);
     buf = new Float32Array(analyser.fftSize);
     $('mic').disabled = true; $('cal').disabled = false;
     say('麥克風已開啟，下一步請校正');
-    setInterval(tick, 50);
-  }catch(e){
-    say('無法開啟麥克風：請用 https 網址、以 Safari 開啟並按允許（' + e.name + '）', true);
+  }catch(e){ say('無法開啟麥克風：請用 Safari 開啟並按允許（' + e.name + '）', true); }
+};
+
+setInterval(() => {
+  if(analyser){
+    analyser.getFloatTimeDomainData(buf);
+    let s = 0; for(const v of buf) s += v*v;
+    const raw = 20*Math.log10(Math.sqrt(s/buf.length) + 1e-7);
+    db = db <= -100 ? raw : db*0.6 + raw*0.4;
+    level = cal ? Math.max(0, Math.min(100, (db-cal.noise)/(cal.max-cal.noise)*100)) : 0;
+    $('raw').textContent = '原始音量：' + db.toFixed(1) + ' dB' + (cal ? '｜環境 ' + cal.noise.toFixed(0) + '、滿格 ' + cal.max.toFixed(0) : '');
+  }
+  if(frame) frame(performance.now());
+}, 50);
+
+// 每 50ms 呼叫 fn(經過秒數)，回傳非 undefined 或中止時結束
+function until(fn){
+  const t0 = performance.now();
+  return new Promise((ok, no) => {
+    frame = now => {
+      if(aborted){ frame = null; return no('abort'); }
+      const r = fn((now-t0)/1000);
+      if(r !== undefined){ frame = null; ok(r); }
+    };
+  });
+}
+const count = (sec, text) => until(el => { say(text + '  ' + Math.max(0, Math.ceil(sec-el))); return el >= sec ? true : undefined; });
+function plot(){ trace.push(level); draw(); }
+
+// 偵測一次吐氣，回傳 {sec, levels, dbs}；沒偵測到回傳 null
+function exhale(timeout, prompt, show){
+  let start = null, last = 0; const levels = [], dbs = [];
+  trace = []; say(prompt);
+  return until(el => {
+    if(start === null){
+      if(level > 20){ start = el; last = el; }
+      else return el > timeout ? null : undefined;
+    }
+    plot();
+    if(level > 12){ last = el; levels.push(level); dbs.push(db); }
+    if(show) $('big').textContent = (el-start).toFixed(1);
+    if(el-last > 0.4 || el-start > 60){
+      if(last-start < 0.4){ start = null; levels.length = dbs.length = 0; trace = []; return; }
+      return {sec:last-start, levels, dbs};
+    }
+  });
+}
+
+function follow(sec, target, label){
+  let n = 0, hit = 0; const errs = []; trace = []; guide = target;
+  return until(el => {
+    const g = target(el);
+    trace.push(level); draw(sec*20);
+    if(el > 2){ n++; errs.push(Math.abs(level-g)); if(Math.abs(level-g) <= 10) hit++; }
+    say(label + '  ' + Math.ceil(sec-el));
+    $('big').textContent = Math.round(level);
+    if(el >= sec) return {zone: Math.round(hit/n*100), fit: Math.max(0, Math.round(100-avg(errs)*2))};
+  }).finally(() => guide = null);
+}
+const flat = () => 60;
+const wave = t => 55 + 20*Math.sin(t*2*Math.PI/8);
+
+const plans = {
+  async assess(){
+    await count(5, '第 1 項：一口氣盡量吐久\n深吸一口氣');
+    const a = await exhale(10, '開始吐！', true);
+    if(!a) throw '沒有偵測到吐氣';
+    const cut = Math.min(10, Math.floor(a.levels.length*0.2));
+    const mid = a.levels.slice(cut, a.levels.length-cut), m = avg(mid);
+    const stab = Math.max(0, Math.round(100 - Math.sqrt(avg(mid.map(v=>(v-m)**2)))/m*100));
+    await count(20, '休息，正常呼吸');
+    await count(5, '第 2 項：15 秒穩定吐在虛線上\n深吸一口氣');
+    const b = await follow(15, flat, '穩穩吐');
+    await count(20, '休息，正常呼吸');
+    await count(5, '第 3 項：跟著波浪吐 20 秒\n深吸一口氣');
+    const c = await follow(20, wave, '跟著虛線');
+    return {最長吐氣秒:r1(a.sec), 吐氣穩定度:stab, 平均強度:Math.round(avg(a.levels)), 峰值dB:r1(pct(a.dbs,0.9)), 定量命中率:b.zone, 波浪貼合度:c.fit};
+  },
+  async emt(){
+    const peaks = [], dbs = []; let missed = 0;
+    for(let s=1; s<=5; s++){
+      for(let i=1; i<=5; i++){
+        await count(4, `第 ${s} 組 第 ${i} 下\n深吸一口氣`);
+        const x = await exhale(6, '短而用力吐！', false);
+        if(x){ const p = Math.round(pct(x.levels,0.9)); peaks.push(p); dbs.push(pct(x.dbs,0.9)); $('big').textContent = p; }
+        else missed++;
+      }
+      if(s<5) await count(60, `第 ${s} 組完成，休息`);
+    }
+    if(!peaks.length) throw '沒有偵測到吐氣';
+    return {完成下數:peaks.length, 漏掉下數:missed, 平均峰值強度:Math.round(avg(peaks)), 前5下平均:Math.round(avg(peaks.slice(0,5))), 後5下平均:Math.round(avg(peaks.slice(-5))), 平均峰值dB:r1(avg(dbs))};
+  },
+  async wave(){
+    await count(5, '跟著虛線吐，氣不夠就換氣再接\n準備');
+    const c = await follow(30, wave, '跟著虛線');
+    return {波浪貼合度:c.fit, 命中率:c.zone};
+  },
+  async imt(){
+    trace = []; draw(); let done = 0;
+    await count(5, '含好訓練器，坐直\n準備');
+    for(let i=1; i<=30; i++){
+      await until(el => { say(`第 ${i}/30 下\n快而深地吸`); $('big').textContent = i; return el >= 2 ? true : undefined; });
+      await until(el => { say(`第 ${i}/30 下\n慢慢吐、放鬆`); return el >= 4 ? true : undefined; });
+      done = i;
+    }
+    return {引導下數:done};
   }
 };
 
-$('cal').onclick = () => { mode = 'quiet'; quiet = []; loud = []; trace = []; t0 = performance.now(); $('go').disabled = true; $('cal').disabled = true; };
-$('go').onclick = () => { mode = 'wait'; samples = []; trace = []; t0 = performance.now(); $('big').textContent = '0.0'; $('cal').disabled = true; $('go').disabled = true; say('深吸一口氣，然後穩穩吐出'); };
-
-function done(){ mode = 'idle'; $('cal').disabled = false; $('go').disabled = !cal; }
-
-function tick(){
-  analyser.getFloatTimeDomainData(buf);
-  let s = 0; for(const v of buf) s += v*v;
-  const now = performance.now(), raw = 20*Math.log10(Math.sqrt(s/buf.length) + 1e-7);
-  db = db <= -100 ? raw : db*0.6 + raw*0.4;
-  level = cal ? Math.max(0, Math.min(100, (db - cal.noise)/(cal.max - cal.noise)*100)) : 0;
-  $('raw').textContent = '原始音量：' + db.toFixed(1) + ' dB' + (cal ? '｜環境 ' + cal.noise.toFixed(0) + '、滿格 ' + cal.max.toFixed(0) : '');
-  const el = (now - t0)/1000;
-
-  if(mode === 'quiet'){
-    say('保持安靜… ' + Math.max(0, 3-el).toFixed(0));
-    if(el > 0.5) quiet.push(db);
-    if(el >= 3){ mode = 'loud'; t0 = now; }
-  }else if(mode === 'loud'){
-    say('用力吐！ ' + Math.max(0, 4-el).toFixed(0));
-    loud.push(db);
-    if(el >= 4){
-      const noise = pct(quiet, 0.9), max = pct(loud, 0.9), gap = max - noise;
-      if(gap < 10){ cal = null; say('吐氣聲和環境音只差 ' + gap.toFixed(0) + ' dB，請靠近麥克風或換安靜處再校正', true); }
-      else { cal = {noise: noise + 2, max: max + 6}; say('校正完成（差距 ' + gap.toFixed(0) + ' dB）'); }
-      done();
-    }
-  }else if(mode === 'wait'){
-    if(level > 15){ mode = 'blow'; t0 = now; lastAbove = now; say('繼續保持！'); }
-    else if(el > 15){ say('沒有偵測到吐氣，請再試一次', true); done(); }
-  }else if(mode === 'blow'){
-    if(level > 10){ lastAbove = now; samples.push(level); $('big').textContent = el.toFixed(1); }
-    if(now - lastAbove > 500 || el > 60) finish((lastAbove - t0)/1000);
-  }
-
-  if(mode === 'idle' || mode === 'quiet' || mode === 'loud') {
-    if(!samples.length || mode !== 'idle') $('big').textContent = Math.round(level);
-  }
-  if(mode !== 'idle' && mode !== 'wait'){ trace.push(level); if(trace.length > 400) trace.shift(); draw(); }
+async function run(type){
+  audio?.resume(); // 切換 App 回來後 iOS 可能暫停收音
+  aborted = false; running = true; buttons();
+  $('setup').hidden = true; $('stop').hidden = false; $('save').hidden = true;
+  try{ lock = await navigator.wakeLock?.request('screen'); }catch(e){}
+  try{
+    const data = await plans[type]();
+    pending = {t:Date.now(), type, data, res:$('res').value.trim()};
+    if(type !== 'imt' && cal) pending.cal = {noise:r1(cal.noise), max:r1(cal.max)};
+    $('sum').textContent = Object.entries(data).map(([k,v]) => k+' '+v).join('｜');
+    $('save').hidden = false; say(NAMES[type] + '完成');
+  }catch(e){ say(e === 'abort' ? '已中止，這次不記錄' : e + '，請重新校正或再試一次', true); $('setup').hidden = false; }
+  running = false; $('stop').hidden = true; buttons();
+  try{ lock?.release(); }catch(e){}
 }
-
-function finish(sec){
-  if(sec < 1){ say('時間太短，請再試一次', true); samples = []; done(); return; }
-  const avg = samples.reduce((a,b)=>a+b,0)/samples.length;
-  // 穩定度不計起吹與收尾（各最多 0.5 秒）
-  const cut = Math.min(10, Math.floor(samples.length*0.2));
-  const mid = samples.slice(cut, samples.length - cut);
-  const m = mid.reduce((a,b)=>a+b,0)/mid.length;
-  const sd = Math.sqrt(mid.reduce((a,b)=>a+(b-m)**2,0)/mid.length);
-  const stab = Math.max(0, Math.round(100 - sd/m*100));
-  const list = store.get();
-  const best = Math.max(0, ...list.map(r=>r.sec));
-  list.unshift({t: Date.now(), sec: +sec.toFixed(1), avg: Math.round(avg), stab});
-  store.set(list.slice(0,20)); render(list.slice(0,20));
-  $('big').textContent = sec.toFixed(1);
-  say(sec > best && best ? '新紀錄！' + sec.toFixed(1) + ' 秒' : '完成：' + sec.toFixed(1) + ' 秒，穩定度 ' + stab + '%');
-  done();
+function buttons(){
+  document.querySelectorAll('.go').forEach(b => b.disabled = running || !cal);
+  $('cal').disabled = running || !analyser;
 }
+document.querySelectorAll('[data-run]').forEach(b => b.onclick = () => run(b.dataset.run));
+$('stop').onclick = () => aborted = true;
 
-function render(list){
-  $('log').innerHTML = list.map(r => {
-    const d = new Date(r.t);
-    return `<tr><td>${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</td><td>${Number(r.sec)}</td><td>${Number(r.avg)}</td><td>${Number(r.stab)}%</td></tr>`;
-  }).join('');
-}
+$('cal').onclick = async () => {
+  aborted = false; running = true; cal = null; buttons(); $('stop').hidden = false; $('imt').disabled = true;
+  try{
+    const quiet = [], loud = [];
+    await until(el => { say('保持安靜 ' + Math.ceil(3-el)); if(el>0.5) quiet.push(db); return el>=3 ? true : undefined; });
+    trace = [];
+    await until(el => { say('用力吐！ ' + Math.ceil(4-el)); loud.push(db); return el>=4 ? true : undefined; });
+    const noise = pct(quiet,0.9), max = pct(loud,0.9), gap = max-noise;
+    if(gap < 10) say('吐氣聲和環境音只差 ' + gap.toFixed(0) + ' dB，請靠近麥克風或換安靜處', true);
+    else { cal = {noise:noise+2, max:max+6}; say('校正完成（差距 ' + gap.toFixed(0) + ' dB），等音量降下來再開始'); }
+  }catch(e){ say('已中止', true); }
+  running = false; $('stop').hidden = true; $('imt').disabled = false; buttons();
+};
 
-function draw(){
+for(let i=0; i<=10; i++) $('rpe').add(new Option(i, i));
+$('rpe').value = 5;
+$('keep').onclick = () => {
+  records.push({...pending, rpe:+$('rpe').value, note:$('note').value.trim()});
+  store.set('breathV3', records); closeSave(); say('已儲存');
+};
+$('drop').onclick = () => { closeSave(); say('未儲存'); };
+function closeSave(){ pending = null; $('note').value = ''; $('save').hidden = true; $('setup').hidden = false; }
+
+function draw(len){
   const c = $('c'), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
-  if(c.width !== w*r){ c.width = w*r; c.height = h*r; }
+  if(!w) return;
+  if(c.width !== Math.round(w*r)){ c.width = w*r; c.height = h*r; }
   const g = c.getContext('2d'); g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h);
-  g.strokeStyle = '#dbe4e3'; g.lineWidth = 1;
-  for(const v of [0,50,100]){ const y = h-4-v/100*(h-8); g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+  const n = len || Math.max(200, trace.length), y = v => h-4-v/100*(h-8);
+  g.lineWidth = 1; g.strokeStyle = '#dbe4e3';
+  for(const v of [0,50,100]){ g.beginPath(); g.moveTo(0,y(v)); g.lineTo(w,y(v)); g.stroke(); }
+  if(guide){
+    g.setLineDash([6,5]); g.strokeStyle = '#d08a2e'; g.lineWidth = 2; g.beginPath();
+    for(let i=0; i<n; i+=4){ const x = i/n*w; i ? g.lineTo(x,y(guide(i/20))) : g.moveTo(x,y(guide(0))); }
+    g.stroke(); g.setLineDash([]);
+  }
   g.strokeStyle = '#256b68'; g.lineWidth = 2.5; g.beginPath();
-  trace.forEach((v,i) => { const x = i/399*w, y = h-4-v/100*(h-8); i ? g.lineTo(x,y) : g.moveTo(x,y); });
+  trace.forEach((v,i) => i ? g.lineTo(i/n*w, y(v)) : g.moveTo(0, y(v)));
   g.stroke();
 }
-render(store.get()); draw();
+
+const stamp = t => { const d = new Date(t), p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const detail = r => Object.entries(r.data).map(([k,v]) => k+'='+v).join(', ');
+
+function renderLog(){
+  const now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate()-(now.getDay()+6)%7).getTime();
+  const wk = records.filter(r => r.t >= monday);
+  const days = type => new Set(wk.filter(r => r.type===type).map(r => new Date(r.t).toDateString())).size;
+  $('week').textContent = `吸氣 ${days('imt')} 天、吐氣 ${days('emt')} 天（目標各 5 天）、檢測 ${days('assess')} 天`;
+  const list = $('list'); list.textContent = records.length ? '' : '還沒有紀錄';
+  [...records].reverse().forEach(r => {
+    const d = document.createElement('div'); d.className = 'rec';
+    const x = document.createElement('button'); x.textContent = '刪除';
+    x.onclick = () => { if(confirm('刪除這筆紀錄？')){ records.splice(records.indexOf(r),1); store.set('breathV3', records); renderLog(); } };
+    const t = document.createElement('div');
+    t.textContent = `${stamp(r.t)} ${NAMES[r.type] || r.type}｜${detail(r)}` + (r.rpe != null ? `｜吃力 ${r.rpe}` : '') + (r.res ? `｜檔位 ${r.res}` : '') + (r.note ? `｜${r.note}` : '');
+    d.append(x, t); list.append(d);
+  });
+  const c = $('trend'), rt = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w*rt; c.height = h*rt;
+  const g = c.getContext('2d'); g.setTransform(rt,0,0,rt,0,0);
+  const v = records.filter(r => r.type==='assess').slice(-30).map(r => r.data.最長吐氣秒);
+  g.fillStyle = '#667780'; g.font = '13px sans-serif';
+  if(!v.length){ g.fillText('做第一次呼吸檢測後顯示', 4, 20); return; }
+  const hi = Math.max(...v)*1.15, px = i => v.length > 1 ? 10+i/(v.length-1)*(w-40) : w/2, py = s => h-8-s/hi*(h-28);
+  g.strokeStyle = g.fillStyle = '#256b68'; g.lineWidth = 2; g.beginPath();
+  v.forEach((s,i) => i ? g.lineTo(px(i),py(s)) : g.moveTo(px(i),py(s))); g.stroke();
+  v.forEach((s,i) => { g.beginPath(); g.arc(px(i),py(s),3,0,7); g.fill(); });
+  g.fillText(v[v.length-1] + ' 秒', Math.min(px(v.length-1)-10, w-45), py(v[v.length-1])-9);
+}
+
+function analysisText(){
+  return `請分析我的呼吸訓練紀錄，用繁體中文回覆：1) 趨勢 2) 可能的問題或量測誤差 3) 下週課表建議。
+注意：資料由手機麥克風聽氣流聲換算，強度是相對每次校正的 0–100，不是氣壓，也不是肺功能；dB 只有在手機位置與阻力檔位相同時才可粗略比較。吸氣訓練只有節拍引導，沒有量測。cal 是該次校正的環境與滿格 dB。
+
+` + records.map(r => `${stamp(r.t)} | ${NAMES[r.type] || r.type} | ${detail(r)} | RPE=${r.rpe ?? '-'} | 檔位=${r.res || '-'} | cal=${r.cal ? r.cal.noise+'/'+r.cal.max : '-'} | ${(r.note || '').replace(/\n/g,' ')}`).join('\n');
+}
+async function share(name, text, mime){
+  const file = new File([text], name, {type:mime});
+  if(navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file]}); }catch(e){} return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+}
+$('copy').onclick = async () => {
+  if(!records.length) return $('out').textContent = '還沒有紀錄可匯出';
+  const text = analysisText();
+  try{ await navigator.clipboard.writeText(text); $('out').textContent = '已複製 ' + records.length + ' 筆，貼到 Claude 即可'; }
+  catch(e){ $('fallback').hidden = false; $('fallback').value = text; $('fallback').select(); $('out').textContent = '請長按下方文字全選複製'; }
+};
+$('csv').onclick = () => {
+  const q = v => { let s = String(v ?? ''); if(typeof v !== 'number' && /^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g,'""') + '"'; };
+  const rows = [['時間','項目','結果','吃力','檔位','環境dB','滿格dB','備註'], ...records.map(r => [stamp(r.t), NAMES[r.type] || r.type, detail(r), r.rpe, r.res, r.cal?.noise, r.cal?.max, r.note])];
+  share('breath-log.csv', '﻿' + rows.map(x => x.map(q).join(',')).join('\n'), 'text/csv');
+};
+$('backup').onclick = () => share('breath-backup.json', JSON.stringify(records), 'application/json');
+$('import').onchange = async e => {
+  try{
+    const data = JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(data) || !data.every(r => Number.isFinite(r.t) && r.type && r.data)) throw 0;
+    const have = new Set(records.map(r => r.t)), add = data.filter(r => !have.has(r.t));
+    records = records.concat(add).sort((a,b) => a.t-b.t); store.set('breathV3', records);
+    renderLog(); $('out').textContent = '匯入 ' + add.length + ' 筆';
+  }catch(err){ $('out').textContent = '這個檔案不是本頁的備份'; }
+  e.target.value = '';
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x===b));
+  ['train','log','info'].forEach(id => $(id).hidden = id !== b.dataset.tab);
+  if(b.dataset.tab === 'log') renderLog();
+});
+draw();
 </script>
 </body>
 </html>
