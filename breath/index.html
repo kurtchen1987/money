@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>呼吸訓練測試版</title>
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#14212b;--mute:#667780;--main:#256b68;--warn:#a85d00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang TC",sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 16px 32px}
+main{max-width:480px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:4px 0;color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin-top:12px}
+button{width:100%;border:0;border-radius:14px;padding:14px;font:600 17px inherit;background:var(--main);color:#fff;margin-top:8px}
+button:disabled{opacity:.35}
+canvas{width:100%;height:200px;display:block}
+#big{font-size:56px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+#msg{text-align:center;font-weight:600;color:var(--main);min-height:48px}
+#msg.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 2px;border-bottom:1px solid #e3e9e8;text-align:right}
+td:first-child,th:first-child{text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>呼吸訓練測試版</h1>
+<p>手機固定放好，訓練器出氣口和麥克風的距離、角度每次都要一樣。頭暈或胸悶請立刻停止。</p>
+
+<div class="card">
+  <div id="msg">先按「開啟麥克風」</div>
+  <div id="big">0</div>
+  <canvas id="c"></canvas>
+  <p id="raw">原始音量：—</p>
+</div>
+
+<button id="mic">1. 開啟麥克風</button>
+<button id="cal" disabled>2. 校正（安靜 3 秒＋用力吐 4 秒）</button>
+<button id="go" disabled>3. 一口氣持續吐</button>
+
+<div class="card">
+  <table><thead><tr><th>時間</th><th>秒數</th><th>平均強度</th><th>穩定度</th></tr></thead><tbody id="log"></tbody></table>
+  <p>強度是聲音換算的相對值（0–100），不是氣壓。換阻力檔位或位置後要重新校正。</p>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(){ try{ return JSON.parse(localStorage.getItem('breathLog')) || [] }catch(e){ return [] } },
+  set(v){ try{ localStorage.setItem('breathLog', JSON.stringify(v)) }catch(e){} }
+};
+let ctx, analyser, buf, db = -100, level = 0, cal = null, mode = 'idle', t0 = 0, quiet = [], loud = [], samples = [], lastAbove = 0, trace = [];
+
+function say(text, warn){ $('msg').textContent = text; $('msg').className = warn ? 'warn' : ''; }
+const pct = (a, q) => [...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*q)];
+
+$('mic').onclick = async () => {
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    await ctx.resume();
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 150;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(hp).connect(analyser);
+    buf = new Float32Array(analyser.fftSize);
+    $('mic').disabled = true; $('cal').disabled = false;
+    say('麥克風已開啟，下一步請校正');
+    setInterval(tick, 50);
+  }catch(e){
+    say('無法開啟麥克風：請用 https 網址、以 Safari 開啟並按允許（' + e.name + '）', true);
+  }
+};
+
+$('cal').onclick = () => { mode = 'quiet'; quiet = []; loud = []; trace = []; t0 = performance.now(); $('go').disabled = true; $('cal').disabled = true; };
+$('go').onclick = () => { mode = 'wait'; samples = []; trace = []; t0 = performance.now(); $('big').textContent = '0.0'; $('cal').disabled = true; $('go').disabled = true; say('深吸一口氣，然後穩穩吐出'); };
+
+function done(){ mode = 'idle'; $('cal').disabled = false; $('go').disabled = !cal; }
+
+function tick(){
+  analyser.getFloatTimeDomainData(buf);
+  let s = 0; for(const v of buf) s += v*v;
+  const now = performance.now(), raw = 20*Math.log10(Math.sqrt(s/buf.length) + 1e-7);
+  db = db <= -100 ? raw : db*0.6 + raw*0.4;
+  level = cal ? Math.max(0, Math.min(100, (db - cal.noise)/(cal.max - cal.noise)*100)) : 0;
+  $('raw').textContent = '原始音量：' + db.toFixed(1) + ' dB' + (cal ? '｜環境 ' + cal.noise.toFixed(0) + '、最大 ' + cal.max.toFixed(0) : '');
+  const el = (now - t0)/1000;
+
+  if(mode === 'quiet'){
+    say('保持安靜… ' + Math.max(0, 3-el).toFixed(0));
+    if(el > 0.5) quiet.push(db);
+    if(el >= 3){ mode = 'loud'; t0 = now; }
+  }else if(mode === 'loud'){
+    say('用力吐！ ' + Math.max(0, 4-el).toFixed(0));
+    loud.push(db);
+    if(el >= 4){
+      const noise = pct(quiet, 0.9), max = pct(loud, 0.9), gap = max - noise;
+      if(gap < 10){ cal = null; say('吐氣聲和環境音只差 ' + gap.toFixed(0) + ' dB，請靠近麥克風或換安靜處再校正', true); }
+      else { cal = {noise: noise + 2, max}; say('校正完成（差距 ' + gap.toFixed(0) + ' dB）'); }
+      done();
+    }
+  }else if(mode === 'wait'){
+    if(level > 15){ mode = 'blow'; t0 = now; lastAbove = now; say('繼續保持！'); }
+    else if(el > 15){ say('沒有偵測到吐氣，請再試一次', true); done(); }
+  }else if(mode === 'blow'){
+    if(level > 10){ lastAbove = now; samples.push(level); $('big').textContent = el.toFixed(1); }
+    if(now - lastAbove > 500 || el > 60) finish((lastAbove - t0)/1000);
+  }
+
+  if(mode === 'idle' || mode === 'quiet' || mode === 'loud') {
+    if(!samples.length || mode !== 'idle') $('big').textContent = Math.round(level);
+  }
+  if(mode !== 'idle' && mode !== 'wait'){ trace.push(level); if(trace.length > 400) trace.shift(); draw(); }
+}
+
+function finish(sec){
+  if(sec < 1){ say('時間太短，請再試一次', true); samples = []; done(); return; }
+  const avg = samples.reduce((a,b)=>a+b,0)/samples.length;
+  const sd = Math.sqrt(samples.reduce((a,b)=>a+(b-avg)**2,0)/samples.length);
+  const stab = Math.max(0, Math.round(100 - sd/avg*100));
+  const list = store.get();
+  const best = Math.max(0, ...list.map(r=>r.sec));
+  list.unshift({t: Date.now(), sec: +sec.toFixed(1), avg: Math.round(avg), stab});
+  store.set(list.slice(0,20)); render(list.slice(0,20));
+  $('big').textContent = sec.toFixed(1);
+  say(sec > best && best ? '新紀錄！' + sec.toFixed(1) + ' 秒' : '完成：' + sec.toFixed(1) + ' 秒，穩定度 ' + stab + '%');
+  done();
+}
+
+function render(list){
+  $('log').innerHTML = list.map(r => {
+    const d = new Date(r.t);
+    return `<tr><td>${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</td><td>${Number(r.sec)}</td><td>${Number(r.avg)}</td><td>${Number(r.stab)}%</td></tr>`;
+  }).join('');
+}
+
+function draw(){
+  const c = $('c'), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if(c.width !== w*r){ c.width = w*r; c.height = h*r; }
+  const g = c.getContext('2d'); g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h);
+  g.strokeStyle = '#dbe4e3'; g.lineWidth = 1;
+  for(const v of [0,50,100]){ const y = h-4-v/100*(h-8); g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); }
+  g.strokeStyle = '#256b68'; g.lineWidth = 2.5; g.beginPath();
+  trace.forEach((v,i) => { const x = i/399*w, y = h-4-v/100*(h-8); i ? g.lineTo(x,y) : g.moveTo(x,y); });
+  g.stroke();
+}
+render(store.get()); draw();
+</script>
+</body>
+</html>
