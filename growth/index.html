@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="成長">
+<meta name="theme-color" content="#181428">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>狗狗 RPG 成長</title>
+<style>
+  :root {
+    --bg: #181428; --card: #241e3a; --card2: #2e2749; --text: #f3f0ff; --muted: #a59fc0;
+    --gold: #f5be3c; --blue: #5aa0ff; --red: #f05a5a; --green: #4cd28c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  h1 { font-size: 20px; margin: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .total { background: linear-gradient(135deg, #3b2f6b, #241e3a); border-radius: 18px; padding: 16px;
+    display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .lv { font-size: 40px; font-weight: 800; color: var(--gold); line-height: 1; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .stat { font-size: 17px; font-weight: 700; }
+  .badge { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--card2); }
+  .bar { height: 12px; background: #120f20; border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+  .fill { height: 100%; border-radius: 999px; transition: width .6s; }
+  .lifts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; }
+  .mini { font-size: 12px; color: var(--muted); }
+  .mini .bar { height: 6px; margin: 3px 0 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .chip { background: var(--card2); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+  textarea, select, input { width: 100%; background: #120f20; color: var(--text); border: 1px solid #3a3360;
+    border-radius: 12px; padding: 10px 12px; font-size: 16px; font-family: inherit; }
+  textarea { min-height: 110px; resize: vertical; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  button { width: 100%; border: 0; border-radius: 12px; padding: 13px; font-size: 16px; font-weight: 700;
+    background: var(--blue); color: white; margin-top: 12px; }
+  button:disabled { opacity: .45; }
+  button.ghost { background: var(--card2); color: var(--text); }
+  .log { list-style: none; padding: 0; margin: 8px 0 0; }
+  .log li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #332c52; font-size: 14px; }
+  .plus { color: var(--green); } .minus { color: var(--red); } .ticket { color: var(--gold); }
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 18px);
+    background: #3b2f6b; padding: 12px 14px; border-radius: 12px; font-size: 14px; display: none; }
+  .hidden { display: none; }
+  .gear { background: none; border: 0; width: auto; margin: 0; padding: 4px; font-size: 22px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>狗狗 RPG</h1><div class="muted" id="updated">載入中…</div></div>
+  <button class="gear" id="gearBtn" aria-label="設定">⚙︎</button>
+</div>
+
+<section id="setup" class="card hidden">
+  <div class="stat">第一次設定</div>
+  <p class="muted">貼上 Apps Script 發布後的網址，和你在指令碼屬性設的通關密碼。只存在這支手機上。</p>
+  <label>Apps Script 網址</label>
+  <input id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+  <label>通關密碼</label>
+  <input id="apiKey" type="password" autocomplete="off">
+  <button id="saveSetup">儲存並載入</button>
+  <button class="ghost" id="demoBtn">先看示範畫面</button>
+</section>
+
+<main id="main" class="hidden">
+  <div class="total">
+    <div><div class="muted">總等級</div><div class="lv" id="totalLv">–</div></div>
+    <div class="muted" id="totalNote">財力＋體力＋智力</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="stat">💰 財力</span><span class="badge" id="wLv">Lv.–</span></div>
+    <div class="bar"><div class="fill" id="wBar" style="background:var(--gold);width:0"></div></div>
+    <div class="row muted"><span id="wNote">退休目標達成率</span><span id="wPct">–</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="stat">💪 體力</span><span class="badge" id="bLv">Lv.–</span></div>
+    <div class="bar"><div class="fill" id="bBar" style="background:var(--red);width:0"></div></div>
+    <div class="row muted"><span>從目標一半起算</span><span id="bPct">–</span></div>
+    <div class="lifts" id="lifts"></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="stat">📚 智力</span><span class="badge" id="mLv">Lv.–</span></div>
+    <div class="bar"><div class="fill" id="mBar" style="background:var(--blue);width:0"></div></div>
+    <div class="row muted"><span id="mXp">– XP</span><span id="mNext"></span></div>
+    <div class="chips">
+      <span class="chip" id="mStreak">🔥 連續 – 天</span>
+      <span class="chip" id="mTicket">🎟️ 休息券 –</span>
+      <span class="chip" id="mBest">🏆 最長 – 天</span>
+    </div>
+  </div>
+
+  <div class="card" id="checkinCard">
+    <div class="stat" id="ciTitle">今天讀書打卡</div>
+    <label>讀哪本書</label>
+    <select id="book"></select>
+    <input id="bookOther" class="hidden" placeholder="書名" style="margin-top:8px">
+    <label>讀了幾分鐘（可不填）</label>
+    <input id="minutes" type="number" inputmode="numeric" min="0">
+    <label>心得</label>
+    <textarea id="note" placeholder="今天讀到什麼？有什麼想法、想做的一件事？"></textarea>
+    <div class="row muted"><span id="charCount">0 字</span><span id="charNeed"></span></div>
+    <button id="submitBtn" disabled>打卡 +10 XP</button>
+  </div>
+
+  <div class="card">
+    <div class="stat">最近紀錄</div>
+    <ul class="log" id="log"></ul>
+    <p class="muted" style="margin-bottom:0">規則：每天心得滿 30 字 +10；連續 10 天再 +50；每連續 7 天得 1 張休息券（最多 2 張），沒讀的那天自動用掉；沒券又斷掉 −15，連續歸零，但不會掉級。</p>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get url() { return localStorage.getItem('growth.url') || ''; },
+  get key() { return localStorage.getItem('growth.key') || ''; },
+  save(url, key) { localStorage.setItem('growth.url', url.trim()); localStorage.setItem('growth.key', key.trim()); },
+};
+let demo = false, data = null;
+
+const DEMO = {
+  ok: true, updated: '示範資料', totalLevel: 9,
+  wealth: { pct: 0.5, have: 500000, need: 1000000, level: 5 },
+  body: { pct: 0.4, level: 4, lifts: [
+    { name: '抓舉', pr: 70, goal: 100, pct: 0.4 }, { name: '挺舉', pr: 84, goal: 120, pct: 0.4 },
+    { name: '前蹲', pr: 119, goal: 170, pct: 0.4 }, { name: '背蹲', pr: 140, goal: 200, pct: 0.4 } ] },
+  mind: { xp: 0, level: 1, levelXp: 0, xpPerLevel: 100, streak: 0, best: 0, tickets: 0, toBonus: 10,
+    readToday: false, minChars: 30, recent: [] },
+  books: [],
+};
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 3500); }
+const pct = p => Math.round(p * 1000) / 10 + '%';
+const money = n => (n / 10000).toFixed(0) + ' 萬';
+
+async function load() {
+  if (demo) return render(DEMO);
+  $('updated').textContent = '載入中…';
+  try {
+    const r = await fetch(store.url + '?key=' + encodeURIComponent(store.key));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    render(j);
+  } catch (e) {
+    $('updated').textContent = '載入失敗';
+    toast('載入失敗：' + e.message);
+  }
+}
+
+function render(d) {
+  data = d;
+  $('setup').classList.add('hidden'); $('main').classList.remove('hidden');
+  $('updated').textContent = demo ? '示範畫面（不會存檔）' : '更新於 ' + d.updated;
+  $('totalLv').textContent = 'Lv.' + d.totalLevel;
+  $('totalNote').textContent = `財力 ${d.wealth.level}＋體力 ${d.body.level}＋智力 ${d.mind.level}`;
+
+  $('wLv').textContent = 'Lv.' + d.wealth.level;
+  $('wBar').style.width = pct(d.wealth.pct);
+  $('wPct').textContent = pct(d.wealth.pct);
+  $('wNote').textContent = d.wealth.have ? `${money(d.wealth.have)} / ${money(d.wealth.need)}` : '退休目標達成率';
+
+  $('bLv').textContent = 'Lv.' + d.body.level;
+  $('bBar').style.width = pct(d.body.pct);
+  $('bPct').textContent = pct(d.body.pct);
+  $('lifts').innerHTML = d.body.lifts.map(l => `<div class="mini"><div class="row"><span>${l.name}</span>
+    <span>${l.pr} / ${l.goal} kg</span></div><div class="bar"><div class="fill" style="background:var(--red);width:${pct(l.pct)}"></div></div></div>`).join('');
+
+  const m = d.mind;
+  $('mLv').textContent = 'Lv.' + m.level;
+  $('mBar').style.width = (m.levelXp / m.xpPerLevel * 100) + '%';
+  $('mXp').textContent = `${m.xp} XP（這級 ${m.levelXp}/${m.xpPerLevel}）`;
+  $('mNext').textContent = `再 ${m.toBonus} 天拿 +50`;
+  $('mStreak').textContent = `🔥 連續 ${m.streak} 天`;
+  $('mTicket').textContent = `🎟️ 休息券 ${m.tickets}`;
+  $('mBest').textContent = `🏆 最長 ${m.best} 天`;
+  $('ciTitle').textContent = m.readToday ? '今天已打卡 ✅（可以再補一則）' : '今天讀書打卡';
+
+  const sel = $('book'), prev = sel.value;
+  sel.innerHTML = d.books.map(b => `<option value="${b.id}">${esc(b.title)}${b.status === '在讀' ? '（在讀）' : ''}</option>`).join('')
+    + '<option value="__other">其他書（自己填）</option>';
+  if (prev) sel.value = prev;
+  $('bookOther').classList.toggle('hidden', sel.value !== '__other');
+
+  const names = { read: '讀書', short: '心得不足 30 字', ticket: '用掉休息券', miss: '斷掉' };
+  $('log').innerHTML = m.recent.length ? m.recent.map(x => {
+    const cls = x.gain > 0 ? 'plus' : x.gain < 0 ? 'minus' : x.type === 'ticket' ? 'ticket' : 'muted';
+    const g = x.gain > 0 ? '+' + x.gain : x.gain < 0 ? String(x.gain) : '0';
+    return `<li><span>${x.date.slice(5)} ${names[x.type]}${x.book ? '・' + esc(x.book) : ''}</span><span class="${cls}">${g}</span></li>`;
+  }).join('') : '<li><span class="muted">還沒有紀錄，今天就從 0 開始吧</span><span></span></li>';
+  updateCount();
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function updateCount() {
+  const n = $('note').value.replace(/\s/g, '').length, need = (data && data.mind.minChars) || 30;
+  $('charCount').textContent = n + ' 字';
+  $('charNeed').textContent = n >= need ? '可以打卡了' : `還差 ${need - n} 字`;
+  $('submitBtn').disabled = n < need;
+}
+
+async function submit() {
+  const sel = $('book');
+  const other = sel.value === '__other';
+  const payload = {
+    key: store.key, note: $('note').value,
+    bookId: other ? '' : sel.value,
+    bookTitle: other ? $('bookOther').value : (sel.selectedOptions[0] ? sel.selectedOptions[0].text.replace('（在讀）', '') : ''),
+    minutes: $('minutes').value,
+  };
+  if (demo) { toast('示範畫面不會存檔，設定好網址就能真的打卡'); return; }
+  $('submitBtn').disabled = true; $('submitBtn').textContent = '送出中…';
+  try {
+    const r = await fetch(store.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    const before = data.mind.xp;
+    $('note').value = ''; $('minutes').value = '';
+    render(j);
+    toast(`打卡成功！智力 ${before} → ${j.mind.xp} XP`);
+  } catch (e) {
+    toast('打卡失敗：' + e.message);
+  } finally {
+    $('submitBtn').textContent = '打卡 +10 XP'; updateCount();
+  }
+}
+
+$('note').addEventListener('input', updateCount);
+$('book').addEventListener('change', () => $('bookOther').classList.toggle('hidden', $('book').value !== '__other'));
+$('submitBtn').addEventListener('click', submit);
+$('saveSetup').addEventListener('click', () => {
+  if (!$('apiUrl').value.startsWith('https://script.google.com/')) return toast('網址要是 https://script.google.com/ 開頭');
+  store.save($('apiUrl').value, $('apiKey').value); demo = false; load();
+});
+$('demoBtn').addEventListener('click', () => { demo = true; render(DEMO); });
+$('gearBtn').addEventListener('click', () => {
+  $('apiUrl').value = store.url; $('apiKey').value = store.key;
+  $('main').classList.add('hidden'); $('setup').classList.remove('hidden');
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && store.url && !demo) load(); });
+
+if (store.url && store.key) load();
+else { $('setup').classList.remove('hidden'); $('updated').textContent = '尚未設定'; }
+</script>
+</body>
+</html>

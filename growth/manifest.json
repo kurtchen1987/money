@@ -1,0 +1,12 @@
+{
+  "name": "狗狗 RPG 成長",
+  "short_name": "成長",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#181428",
+  "theme_color": "#181428",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
