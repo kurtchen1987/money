@@ -79,7 +79,7 @@
   <div class="card">
     <div class="row"><span class="stat">💰 財力</span><span class="badge" id="wLv">Lv.–</span></div>
     <div class="bar"><div class="fill" id="wBar" style="background:var(--gold);width:0"></div></div>
-    <div class="row muted"><span id="wNote">退休目標達成率</span><span id="wPct">–</span></div>
+    <div class="row muted"><span id="wNote">資產區間進度</span><span id="wPct">–</span></div>
   </div>
 
   <div class="card">
@@ -133,7 +133,7 @@ let demo = false, data = null;
 
 const DEMO = {
   ok: true, updated: '示範資料', totalLevel: 9,
-  wealth: { pct: 0.5, have: 500000, need: 1000000, level: 5 },
+  wealth: { pct: 0.5, have: 16500000, from: 3000000, need: 30000000, level: 5 },
   body: { pct: 0.4, level: 4, lifts: [
     { name: '抓舉', pr: 70, goal: 100, pct: 0.4 }, { name: '挺舉', pr: 84, goal: 120, pct: 0.4 },
     { name: '前蹲', pr: 119, goal: 170, pct: 0.4 }, { name: '背蹲', pr: 140, goal: 200, pct: 0.4 } ] },
@@ -171,7 +171,7 @@ function render(d) {
   $('wLv').textContent = 'Lv.' + d.wealth.level;
   $('wBar').style.width = pct(d.wealth.pct);
   $('wPct').textContent = pct(d.wealth.pct);
-  $('wNote').textContent = d.wealth.have ? `${money(d.wealth.have)} / ${money(d.wealth.need)}` : '退休目標達成率';
+  $('wNote').textContent = d.wealth.have ? `${money(d.wealth.have)}（${money(d.wealth.from || 0)} → ${money(d.wealth.need)}）` : '資產區間進度';
 
   $('bLv').textContent = 'Lv.' + d.body.level;
   $('bBar').style.width = pct(d.body.pct);
